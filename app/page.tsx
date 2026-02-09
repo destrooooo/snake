@@ -1,65 +1,217 @@
-import Image from "next/image";
+"use client";
+import { useRef, useEffect } from "react";
 
 export default function Home() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const directionRef = useRef("LEFT");
+  const box = 20;
+
+  const snakeRef = useRef([{ x: 10 * box, y: 10 * box }]);
+  const foodRef = useRef({ x: 0, y: 0 });
+  const scoreRef = useRef(0);
+  const gameStartedRef = useRef(false);
+  const starterComboRef = useRef<string[]>([]);
+
+  function konamiStarter(g: string) {
+    console.table(starterComboRef.current);
+    const konamiCode = [
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowLeft",
+      "ArrowRight",
+      "KeyG",
+      "KeyA",
+      "KeyM",
+      "KeyE",
+    ];
+    starterComboRef.current.push(g);
+
+    const i = starterComboRef.current.length - 1;
+
+    if (starterComboRef.current[i] === konamiCode[i]) {
+      console.table(starterComboRef.current);
+    } else {
+      starterComboRef.current = [];
+      console.log("combo remis à zéro");
+    }
+    if (
+      starterComboRef.current.length === konamiCode.length &&
+      starterComboRef.current.every((key, index) => key === konamiCode[index])
+    ) {
+      gameStartedRef.current = true;
+    }
+  }
+
+  useEffect(() => {
+    console.log("détecteur initialisé");
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key.startsWith("Arrow")) {
+        event.preventDefault();
+      }
+      if (event.key === "ArrowLeft") {
+        console.log(event.key);
+        konamiStarter(event.key);
+      }
+      if (event.key === "ArrowRight") {
+        console.log(event.key);
+        konamiStarter(event.key);
+      }
+      if (event.code === "KeyG") {
+        konamiStarter(event.code);
+        console.log(event.code);
+      }
+      if (event.code === "KeyQ" || event.code === "KeyA") {
+        konamiStarter("KeyA");
+        console.log(event.code);
+      }
+
+      if (event.code === "Semicolon" || event.code === "KeyM") {
+        konamiStarter("KeyM");
+        console.log(event.code);
+      }
+      if (event.code === "KeyE") {
+        konamiStarter(event.code);
+        console.log(event.code);
+      }
+      if (gameStartedRef.current === true) {
+        if (event.key === "ArrowUp" && directionRef.current != "DOWN") {
+          directionRef.current = "UP";
+        }
+        if (event.key === "ArrowDown" && directionRef.current != "UP") {
+          directionRef.current = "DOWN";
+        }
+        if (event.key === "ArrowLeft" && directionRef.current != "RIGHT") {
+          directionRef.current = "LEFT";
+        }
+        if (event.key === "ArrowRight" && directionRef.current != "LEFT") {
+          directionRef.current = "RIGHT";
+        }
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+
+    foodRef.current = {
+      x: Math.floor(Math.random() * 15 + 1) * box,
+      y: Math.floor(Math.random() * 15 + 1) * box,
+    };
+
+    function draw() {
+      context!.fillStyle = "#000";
+      context!.fillRect(0, 0, 400, 400);
+
+      if (!gameStartedRef.current) {
+        // Texte d'intro
+        context!.fillStyle = "#fff";
+        context!.font = "15px Arial";
+        context!.fillText("press", 120, 180);
+
+        // Les touches du konami code
+        const keys = ["←", "→", "←", "→", "G", "A", "M", "E"];
+        const validatedCount = starterComboRef.current.length;
+
+        for (let i = 0; i < keys.length; i++) {
+          // Couleur : vert si validée, blanc sinon
+          context!.fillStyle = i < validatedCount ? "green" : "white";
+          context!.fillText(keys[i], 110 + i * 20, 210);
+        }
+
+        context!.fillStyle = "#fff";
+        context!.fillText("to start", 135, 240);
+
+        return;
+
+        return;
+      }
+
+      const snake = snakeRef.current;
+      const food = foodRef.current;
+
+      for (let i = 0; i < snake.length; i++) {
+        context!.fillStyle = i == 0 ? "green" : "white";
+        context!.fillRect(snake[i].x, snake[i].y, box, box);
+        context!.strokeStyle = "red";
+        context!.strokeRect(snake[i].x, snake[i].y, box, box);
+      }
+
+      context!.fillStyle = "orange";
+      context!.fillRect(food.x, food.y, box, box);
+
+      let snakeX = snake[0].x;
+      let snakeY = snake[0].y;
+
+      if (directionRef.current == "UP") {
+        snakeY -= box;
+      }
+      if (directionRef.current == "DOWN") {
+        snakeY += box;
+      }
+      if (directionRef.current == "LEFT") {
+        snakeX -= box;
+      }
+      if (directionRef.current == "RIGHT") {
+        snakeX += box;
+      }
+
+      if (snakeX == food.x && snakeY == food.y) {
+        scoreRef.current++;
+        foodRef.current = {
+          x: Math.floor(Math.random() * 15 + 1) * box,
+          y: Math.floor(Math.random() * 15 + 1) * box,
+        };
+      } else {
+        snake.pop();
+      }
+
+      const newHead = { x: snakeX, y: snakeY };
+
+      if (
+        snakeX < 0 ||
+        snakeY < 0 ||
+        snakeX > 19 * box ||
+        snakeY > 19 * box ||
+        collision(newHead, snake)
+      ) {
+        clearInterval(game);
+      }
+      snake.unshift(newHead);
+
+      context!.fillStyle = "red";
+      context!.font = "30px Arial";
+      context!.fillText(scoreRef.current.toString(), 2 * box, 1.6 * box);
+    }
+
+    function collision(
+      head: { x: number; y: number },
+      array: { x: number; y: number }[],
+    ) {
+      for (let g = 0; g < array.length; g++) {
+        if (head.x == array[g].x && head.y == array[g].y) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    const game = setInterval(draw, 150);
+  }, []);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <canvas
+      ref={canvasRef}
+      className="border border-black"
+      width={400}
+      height={400}
+    ></canvas>
   );
 }
